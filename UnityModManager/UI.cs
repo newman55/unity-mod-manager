@@ -71,9 +71,24 @@ namespace UnityModManagerNet
             private float mExpectedUIScale = 1f;
             private bool mUIScaleChanged;
 
+            private const string DefaultBuiltinFontName = "Default";
+            private static readonly string[] mPreferredFonts = new string[]
+            {
+                "Arial",
+                "Liberation Sans",
+                "Noto Sans",
+                "Segoe UI",
+                "Helvetica",
+                "Ubuntu",
+                "Cantarell",
+                "Verdana",
+                "Tahoma",
+            };
+
             private string[] mOSfonts = null;
             private string mDefaultFont = "Arial";
             private int mSelectedFont;
+            private Font mDefaultSkinFont = null;
             private string mModFilter = "";
 
             public int globalFontSize = 13;
@@ -89,21 +104,25 @@ namespace UnityModManagerNet
                 mUIScale = Mathf.Clamp(Params.UIScale, 0.5f, 5f);
                 mExpectedUIScale = mUIScale;
                 Textures.Init();
-                
-                mOSfonts = Font.GetOSInstalledFontNames();
-                if (mOSfonts.Length == 0)
+
+                var osFonts = Font.GetOSInstalledFontNames() ?? new string[0];
+                mOSfonts = new string[] { DefaultBuiltinFontName }.Concat(osFonts).ToArray();
+                if (osFonts.Length == 0)
                 {
-                    Logger.Error("No compatible font found in OS. If you play through Wine, install winetricks allfonts.");
-                    OpenUnityFileLog();
+                    Logger.Log("No OS fonts reported by Unity; falling back to built-in default font.");
+                    Params.UIFont = DefaultBuiltinFontName;
+                    mSelectedFont = 0;
                 }
                 else
                 {
                     if (string.IsNullOrEmpty(Params.UIFont))
-                        Params.UIFont = mDefaultFont;
+                        Params.UIFont = FindPreferredOSFont(osFonts) ?? DefaultBuiltinFontName;
                     if (!mOSfonts.Contains(Params.UIFont))
-                        Params.UIFont = mOSfonts.First();
+                        Params.UIFont = FindPreferredOSFont(osFonts) ?? DefaultBuiltinFontName;
 
                     mSelectedFont = Array.IndexOf(mOSfonts, Params.UIFont);
+                    if (mSelectedFont < 0)
+                        mSelectedFont = 0;
                 }
 
                 var harmony = new HarmonyLib.Harmony("UnityModManager.UI");
@@ -302,9 +321,134 @@ namespace UnityModManagerNet
                 tooltipBox.richText = true;
             }
 
+            private string FindPreferredOSFont(string[] osFonts)
+            {
+                if (osFonts == null || osFonts.Length == 0)
+                    return null;
+
+                if (!string.IsNullOrEmpty(mDefaultFont) && osFonts.Contains(mDefaultFont))
+                    return mDefaultFont;
+
+                foreach (var preferred in mPreferredFonts)
+                {
+                    if (osFonts.Contains(preferred))
+                        return preferred;
+                }
+
+                return null;
+            }
+
+            private static Font TryCreateValidOSFont(string fontName, int fontSize)
+            {
+                if (string.IsNullOrEmpty(fontName) || fontName == DefaultBuiltinFontName)
+                    return null;
+
+                try
+                {
+                    var font = Font.CreateDynamicFontFromOSFont(fontName, fontSize);
+                    if (font == null)
+                        return null;
+
+                    // Verify the font can actually render basic glyphs. On Linux with Unity 6 (TextCore),
+                    // CreateDynamicFontFromOSFont returns a non-null Font even when no "Regular" style matches
+                    // (e.g. "DejaVu Sans" with style "Book", or style-suffixed full names like "Georgia Italic"),
+                    // resulting in blank UI text and per-frame font errors.
+                    font.RequestCharactersInTexture("A", fontSize, FontStyle.Normal);
+                    if (font.GetCharacterInfo('A', out var charInfo, fontSize, FontStyle.Normal) && charInfo.advance > 0)
+                        return font;
+
+                    Destroy(font);
+                }
+                catch (Exception)
+                {
+                }
+
+                return null;
+            }
+
+            private Font GetBuiltinFallbackFont()
+            {
+                Font font = null;
+                try
+                {
+                    font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+                }
+                catch (Exception)
+                {
+                }
+
+                if (font == null)
+                {
+                    try
+                    {
+                        font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                    }
+                    catch (Exception)
+                    {
+                    }
+                }
+
+                return font != null ? font : mDefaultSkinFont;
+            }
+
+            private Font ResolveUIFont(int fontSize, out bool usingBuiltinFont)
+            {
+                usingBuiltinFont = false;
+
+                if (string.IsNullOrEmpty(Params.UIFont) || Params.UIFont == DefaultBuiltinFontName)
+                {
+                    usingBuiltinFont = true;
+                    return GetBuiltinFallbackFont();
+                }
+
+                var font = TryCreateValidOSFont(Params.UIFont, fontSize);
+                if (font != null)
+                    return font;
+
+                Logger.Log($"Font '{Params.UIFont}' could not load glyph data; falling back to a compatible font.");
+
+                if (mOSfonts != null)
+                {
+                    foreach (var preferred in mPreferredFonts)
+                    {
+                        if (preferred == Params.UIFont || !mOSfonts.Contains(preferred))
+                            continue;
+
+                        font = TryCreateValidOSFont(preferred, fontSize);
+                        if (font != null)
+                        {
+                            Params.UIFont = preferred;
+                            mSelectedFont = Array.IndexOf(mOSfonts, preferred);
+                            return font;
+                        }
+                    }
+                }
+
+                Params.UIFont = DefaultBuiltinFontName;
+                mSelectedFont = 0;
+                usingBuiltinFont = true;
+                return GetBuiltinFallbackFont();
+            }
+
             private void ScaleGUI()
             {
-                GUI.skin.font = Font.CreateDynamicFontFromOSFont(Params.UIFont, Scale(globalFontSize));
+                if (mDefaultSkinFont == null)
+                    mDefaultSkinFont = GUI.skin.font;
+
+                var scaledFontSize = Scale(globalFontSize);
+                var resolvedFont = ResolveUIFont(scaledFontSize, out var usingBuiltinFont);
+                if (resolvedFont != null)
+                    GUI.skin.font = resolvedFont;
+
+                var styleFontSize = usingBuiltinFont ? scaledFontSize : 0;
+                GUI.skin.label.fontSize = styleFontSize;
+                GUI.skin.button.fontSize = styleFontSize;
+                GUI.skin.toggle.fontSize = styleFontSize;
+                GUI.skin.textField.fontSize = styleFontSize;
+                GUI.skin.textArea.fontSize = styleFontSize;
+                GUI.skin.box.fontSize = styleFontSize;
+                bold.fontSize = styleFontSize;
+
                 GUI.skin.label.clipping = TextClipping.Overflow;
                 GUI.skin.button.padding = new RectOffset(Scale(10), Scale(10), Scale(3), Scale(3));
                 //GUI.skin.button.margin = RectOffset(Scale(4), Scale(2));
@@ -986,12 +1130,15 @@ namespace UnityModManagerNet
                             GUILayout.EndHorizontal();
                             if (GUILayout.Button("Apply", button, GUILayout.ExpandWidth(false)))
                             {
-                                if (mUIScale != mExpectedUIScale || mOSfonts[mSelectedFont] != Params.UIFont)
+                                var selectedFontName = (mOSfonts != null && mSelectedFont >= 0 && mSelectedFont < mOSfonts.Length)
+                                    ? mOSfonts[mSelectedFont]
+                                    : DefaultBuiltinFontName;
+                                if (mUIScale != mExpectedUIScale || selectedFontName != Params.UIFont)
                                 {
                                     mUIScaleChanged = true;
                                     mUIScale = mExpectedUIScale;
                                     Params.UIScale = mUIScale;
-                                    Params.UIFont = mOSfonts[mSelectedFont];
+                                    Params.UIFont = selectedFontName;
                                 }
                             }
                             GUILayout.EndVertical();
