@@ -55,7 +55,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <CopyFiles Include="$(SolutionDir)lib\winhttp_x86.dll;$(SolutionDir)lib\winhttp_x64.dll;$(SolutionDir)lib\System.Xml.dll" />
+    <CopyFiles Include="$(SolutionDir)lib\System.Xml.dll;$(SolutionDir)lib\winhttp*;$(SolutionDir)lib\libdoorstop*;$(SolutionDir)lib\run.sh" />
     <CopyHarmony Include="$(SolutionDir)lib\Harmony\**\*" />
   </ItemGroup>
 
