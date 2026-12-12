@@ -254,8 +254,7 @@ namespace UnityModManagerNet.ConsoleInstaller
 
         public static bool IsLinuxPlatform()
         {
-            int p = (int)Environment.OSVersion.Platform;
-            return (p == 4) || (p == 128);
+            return IsPlatform(OSPlatform.Linux);
         }
 
         public static bool MakeBackup(string path)
@@ -379,7 +378,44 @@ namespace UnityModManagerNet.ConsoleInstaller
             return true;
         }
 
-        public static string FindGameFolder(string str)
+        /// <summary>
+        /// Names to look for the game under. On macOS the folder and the app are often named after the game or its executable.
+        /// </summary>
+        private static string[] GetFolderNames(GameInfo game)
+        {
+            if (!IsMacPlatform())
+                return new[] { game.Folder };
+
+            return new[] { game.Folder, game.Name, Path.GetFileNameWithoutExtension(game.GameExe) }
+                .Where(x => !string.IsNullOrEmpty(x)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+
+        /// <summary>
+        /// On macOS the game is an app bundle. For a folder that holds the bundle this returns the bundle, otherwise the path itself.
+        /// </summary>
+        public static string ResolveMacGamePath(string path, GameInfo game)
+        {
+            if (!IsMacPlatform() || string.IsNullOrEmpty(path) || !Directory.Exists(path))
+                return path;
+
+            if (path.Length > 1)
+                path = path.TrimEnd(Path.DirectorySeparatorChar);
+
+            if (path.EndsWith(".app", StringComparison.OrdinalIgnoreCase))
+                return path;
+
+            var apps = Directory.GetDirectories(path, "*.app");
+            var names = GetFolderNames(game);
+            return apps.FirstOrDefault(x => names.Contains(Path.GetFileNameWithoutExtension(x), StringComparer.OrdinalIgnoreCase))
+                ?? (apps.Length == 1 ? apps[0] : path);
+        }
+
+        public static string FindGameFolder(GameInfo game)
+        {
+            return GetFolderNames(game).Select(FindGameFolder).Where(x => x != null).Select(x => ResolveMacGamePath(x, game)).FirstOrDefault();
+        }
+
+        private static string FindGameFolder(string str)
         {
             string[] disks = new string[] { @"C:\", @"D:\", @"E:\", @"F:\" };
             string[] roots = new string[] { "Games", "Program files", "Program files (x86)", "" };
@@ -399,17 +435,6 @@ namespace UnityModManagerNet.ConsoleInstaller
                         var path = Path.Combine(disk, root, folder, str);
                         if (Directory.Exists(path))
                         {
-                            if (Utils.IsMacPlatform())
-                            {
-                                foreach (var dir in Directory.GetDirectories(path))
-                                {
-                                    if (dir.EndsWith(".app"))
-                                    {
-                                        path = Path.Combine(path, dir);
-                                        break;
-                                    }
-                                }
-                            }
                             return path;
                         }
                     }

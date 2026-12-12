@@ -381,7 +381,7 @@ namespace UnityModManagerNet.Installer
             gamePath = "";
             if (string.IsNullOrEmpty(selectedGameParams.Path) || !Directory.Exists(selectedGameParams.Path))
             {
-                var result = Utils.FindGameFolder(selectedGame.Folder);
+                var result = Utils.FindGameFolder(selectedGame);
                 if (string.IsNullOrEmpty(result))
                 {
                     InactiveForm();
@@ -395,6 +395,8 @@ namespace UnityModManagerNet.Installer
                 selectedGameParams.Path = result;
             }
 
+            selectedGameParams.Path = Utils.ResolveMacGamePath(selectedGameParams.Path, selectedGame);
+
             if (!Utils.IsUnixPlatform() && !Directory.GetFiles(selectedGameParams.Path, "*.exe", SearchOption.TopDirectoryOnly).Any())
             {
                 InactiveForm();
@@ -405,7 +407,7 @@ namespace UnityModManagerNet.Installer
             if (Utils.IsMacPlatform() && !selectedGameParams.Path.EndsWith(".app"))
             {
                 InactiveForm();
-                Log.Print("Select the game folder where name ending with '.app'.");
+                Log.Print("Select the game's '.app' or the folder that contains it.");
                 return;
             }
 
