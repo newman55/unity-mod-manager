@@ -232,7 +232,7 @@ namespace UnityModManagerNet.ConsoleInstaller
 
         public static bool IsPlatform(OSPlatform platform)
         {
-            return RuntimeInformation.IsOSPlatform(OSPlatform.Windows);
+            return RuntimeInformation.IsOSPlatform(platform);
         }
 
         public static bool IsWindowsPlatform()
@@ -248,8 +248,8 @@ namespace UnityModManagerNet.ConsoleInstaller
 
         public static bool IsMacPlatform()
         {
-            int p = (int)Environment.OSVersion.Platform;
-            return (p == 6);
+            // Mono reports macOS as PlatformID.Unix, so Environment.OSVersion can not tell it from Linux.
+            return IsPlatform(OSPlatform.OSX);
         }
 
         public static bool IsLinuxPlatform()
