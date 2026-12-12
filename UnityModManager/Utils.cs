@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -13,7 +15,19 @@ namespace UnityModManagerNet
             new Thread(() =>
             {
                 Thread.CurrentThread.IsBackground = true;
-                var folders = new string[] { Application.persistentDataPath, Application.dataPath };
+                var folders = new List<string> { Application.persistentDataPath, Application.dataPath };
+                var home = Environment.GetEnvironmentVariable("HOME");
+                string opener = null;
+                if (IsMacPlatform())
+                {
+                    folders.Add($"{home}/Library/Logs/{Application.companyName}/{Application.productName}");
+                    opener = "open";
+                }
+                else if (IsLinuxPlatform())
+                {
+                    folders.Add($"{home}/.config/unity3d/{Application.companyName}/{Application.productName}");
+                    opener = "xdg-open";
+                }
                 var files = new string[] { "Player.log", "output_log.txt" };
                 foreach (var folder in folders)
                 {
@@ -23,7 +37,11 @@ namespace UnityModManagerNet
                         if (File.Exists(filepath))
                         {
                             Thread.Sleep(500);
-                            Application.OpenURL(filepath);
+                            // Application.OpenURL doesn't open local paths on macOS and Linux.
+                            if (opener != null)
+                                Process.Start(new ProcessStartInfo(opener, $"\"{filepath}\"") { UseShellExecute = false });
+                            else
+                                Application.OpenURL(filepath);
                             return;
                         }
                     }
@@ -82,14 +100,13 @@ namespace UnityModManagerNet
 
         public static bool IsMacPlatform()
         {
-            int p = (int)Environment.OSVersion.Platform;
-            return (p == 6);
+            // Mono reports macOS as PlatformID.Unix, so Environment.OSVersion can not tell it from Linux.
+            return Application.platform == RuntimePlatform.OSXPlayer;
         }
 
         public static bool IsLinuxPlatform()
         {
-            int p = (int)Environment.OSVersion.Platform;
-            return (p == 4) || (p == 128);
+            return Application.platform == RuntimePlatform.LinuxPlayer;
         }
     }
 

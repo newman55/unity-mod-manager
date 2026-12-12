@@ -139,6 +139,15 @@ namespace UnityModManagerNet
             InstallerParams = InstallerParam.Load();
 
             modsPath = Path.Combine(Environment.CurrentDirectory, Config.ModsDirectory);
+            if (IsMacPlatform())
+            {
+                // The installer puts mods inside the app bundle, but the game runs from the folder next to it.
+                var bundleModsPath = Path.Combine(Path.GetDirectoryName(Application.dataPath), Config.ModsDirectory);
+                if (HasFolders(bundleModsPath) && !HasFolders(modsPath))
+                {
+                    modsPath = bundleModsPath;
+                }
+            }
             if (!Directory.Exists(modsPath))
             {
                 var modsPath2 = Path.Combine(Path.GetDirectoryName(Environment.CurrentDirectory), Config.ModsDirectory);
@@ -161,6 +170,11 @@ namespace UnityModManagerNet
             AppDomain.CurrentDomain.AssemblyResolve += CurrentDomain_AssemblyResolve;
 
             return true;
+        }
+
+        private static bool HasFolders(string path)
+        {
+            return Directory.Exists(path) && Directory.GetDirectories(path).Length > 0;
         }
 
         private static Assembly CurrentDomain_AssemblyResolve(object sender, ResolveEventArgs args)

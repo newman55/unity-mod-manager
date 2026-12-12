@@ -329,7 +329,7 @@ namespace UnityModManagerNet.ConsoleInstaller
             gamePath = "";
             if (string.IsNullOrEmpty(selectedGameParams.Path) || !Directory.Exists(selectedGameParams.Path))
             {
-                var result = Utils.FindGameFolder(selectedGame.Folder);
+                var result = Utils.FindGameFolder(selectedGame);
                 if (string.IsNullOrEmpty(result))
                 {
                     Log.Print($"Game folder '{selectedGame.Folder}' not found.");
@@ -347,6 +347,8 @@ namespace UnityModManagerNet.ConsoleInstaller
                 }
             }
 
+            selectedGameParams.Path = Utils.ResolveMacGamePath(selectedGameParams.Path, selectedGame);
+
             if (!Utils.IsDirectoryWritable(selectedGameParams.Path))
             {
                 SelectGameFolder();
@@ -360,7 +362,7 @@ namespace UnityModManagerNet.ConsoleInstaller
 
             if (Utils.IsMacPlatform() && !selectedGameParams.Path.EndsWith(".app"))
             {
-                Log.Print("Select the game folder where name ending with '.app'.");
+                Log.Print("Select the game's '.app' or the folder that contains it.");
                 SelectGameFolder();
             }
 
@@ -832,7 +834,7 @@ namespace UnityModManagerNet.ConsoleInstaller
                 goto ReadAgain;
             }
 
-            selectedGameParams.Path = l;
+            selectedGameParams.Path = Utils.ResolveMacGamePath(l, selectedGame);
         }
 
         static bool TestWritePermissions()
