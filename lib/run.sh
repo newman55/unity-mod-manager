@@ -3,10 +3,12 @@
 #
 # Run the script to start the game with Doorstop enabled
 #
-# There are two ways to use this script
+# There are three ways to use this script
 #
 # 1. Via CLI: Run ./run.sh <path to game> [doorstop arguments] [game arguments]
 # 2. Via config: edit the options below and run ./run.sh without any arguments
+# 3. Via Game Launcher: Set the launcher to use the script and pass the game
+#      executable and arguemnts. Steam example: ./run.sh %command%
 
 # LINUX: name of Unity executable
 # MACOS: name of the .app directory
