@@ -961,7 +961,8 @@ namespace UnityModManagerNet.ConsoleInstaller
                             var relativeManagerAssemblyPath = managerAssemblyPath.Substring(gamePath.Length).Trim(Path.DirectorySeparatorChar);
 
                             // Setting the paths to UnityModManager.dll and to the executable file in the UnityDoorstop configuration file.
-                            var configText = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Path.GetFileName(doorstopConfigPath)));
+                            // A release packed on Windows can hold run.sh with CRLF line endings, which a shell can't run.
+                            var configText = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Path.GetFileName(doorstopConfigPath))).Replace("\r\n", "\n");
                             configText = Regex.Replace(configText, @"target_assembly=""Doorstop.dll""", $"target_assembly=\"{relativeManagerAssemblyPath}\"", RegexOptions.Multiline);
                             configText = Regex.Replace(configText, @"executable_name=""""", $"executable_name=\"{Path.GetFileName(gameExePath)}\"", RegexOptions.Multiline);
                             File.WriteAllText(doorstopConfigPath, configText);
@@ -978,7 +979,8 @@ namespace UnityModManagerNet.ConsoleInstaller
                             //var relativeManagerAssemblyPath = managerAssemblyPath.Substring(gamePath.Length).Trim(Path.DirectorySeparatorChar);
 
                             // Setting the paths to UnityModManager.dll and to the executable file in the UnityDoorstop configuration file.
-                            var configText = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Path.GetFileName(doorstopConfigPath)));
+                            // A release packed on Windows can hold run.sh with CRLF line endings, which a shell can't run.
+                            var configText = File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, Path.GetFileName(doorstopConfigPath))).Replace("\r\n", "\n");
                             configText = Regex.Replace(configText, @"target_assembly=""Doorstop.dll""", $"target_assembly=\"Contents/Resources/Data/Managed/UnityModManager/UnityModManager.dll\"", RegexOptions.Multiline);
                             configText = Regex.Replace(configText, @"executable_name=""""", $"executable_name=\"Contents/MacOS/{Path.GetFileName(gameExePath)}\"", RegexOptions.Multiline);
                             File.WriteAllText(doorstopConfigPath, configText);
